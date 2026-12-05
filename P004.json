@@ -1,0 +1,69 @@
+{
+  "process_id": "P004",
+  "name": "Обработка заявки на корпоративную карту",
+  "description": "Тестовый процесс для демонстрации загрузки нового JSON, анализа узких мест, соблюдения manual_only и расчёта To-Be.",
+  "monthly_volume": 600,
+  "hourly_cost_rub": 1250,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Приём и первичная проверка заявки",
+      "role": "Оператор",
+      "action_type": "data_entry",
+      "processing_min": 6,
+      "waiting_min": 15,
+      "error_rate": 0.03,
+      "automation_policy": "allow",
+      "next_steps": ["s2"],
+      "description": "Ввод реквизитов сотрудника и проверка лимита подразделения"
+    },
+    {
+      "step_id": "s2",
+      "name": "Проверка сканов документов",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 14,
+      "waiting_min": 35,
+      "error_rate": 0.06,
+      "automation_policy": "human_review",
+      "next_steps": ["s3"],
+      "description": "Сверка приложенных документов с проверкой специалистом"
+    },
+    {
+      "step_id": "s3",
+      "name": "Контроль комплаенс-правил",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 10,
+      "waiting_min": 10,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": ["s4"],
+      "description": "Проверка по регламентным правилам и списку ограничений"
+    },
+    {
+      "step_id": "s4",
+      "name": "Согласование выпуска карты руководителем",
+      "role": "Руководитель",
+      "action_type": "approval",
+      "processing_min": 8,
+      "waiting_min": 140,
+      "error_rate": 0.01,
+      "automation_policy": "manual_only",
+      "next_steps": ["s5"],
+      "description": "Финальное утверждение ответственным лицом; обработка только вручную"
+    },
+    {
+      "step_id": "s5",
+      "name": "Уведомление о готовности карты",
+      "role": "Оператор",
+      "action_type": "notification",
+      "processing_min": 4,
+      "waiting_min": 5,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Отправка уведомления заявителю"
+    }
+  ]
+}
