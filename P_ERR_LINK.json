@@ -1,0 +1,33 @@
+{
+  "process_id": "P_ERR_LINK",
+  "name": "Процесс с битой ссылкой next_steps",
+  "description": "Тестовый файл для проверки валидации связей между шагами.",
+  "monthly_volume": 150,
+  "hourly_cost_rub": 1100,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Первичная обработка",
+      "role": "Оператор",
+      "action_type": "data_entry",
+      "processing_min": 7,
+      "waiting_min": 15,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": ["s99"],
+      "description": "Ссылка ведёт на несуществующий шаг s99"
+    },
+    {
+      "step_id": "s2",
+      "name": "Завершение обработки",
+      "role": "Специалист",
+      "action_type": "notification",
+      "processing_min": 3,
+      "waiting_min": 5,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Финальный шаг"
+    }
+  ]
+}

@@ -5,12 +5,7 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
-from engine import (
-    calculate_as_is,
-    calculate_to_be,
-    find_bottlenecks,
-    simulate_to_be,
-)
+from engine import calculate_as_is, calculate_to_be, find_bottlenecks, simulate_to_be
 
 
 ctk.set_appearance_mode("dark")
@@ -90,17 +85,12 @@ SAMPLE_DATA = {
 
 
 def validate_process(data):
+    """Проверяет структуру JSON-процесса, шаги, связи next_steps и политики."""
     errors = []
     if not isinstance(data, dict):
         return ["Корень JSON должен быть объектом."]
 
-    required_root = (
-        "process_id",
-        "name",
-        "monthly_volume",
-        "hourly_cost_rub",
-        "steps",
-    )
+    required_root = ("process_id", "name", "monthly_volume", "hourly_cost_rub", "steps")
     for field in required_root:
         if field not in data:
             errors.append(f"Отсутствует обязательное поле: {field}")
@@ -193,7 +183,7 @@ def validate_process(data):
 
 
 def calculate_error_rate_pct(data, scenario=None):
-    """Суммарная вероятность хотя бы одной ошибки на этапах процесса (в %)."""
+    """Считает суммарный риск хотя бы одной ошибки по всем шагам (в %)."""
     no_error_prob = 1.0
     for step in data["steps"]:
         sid = step.get("step_id")
@@ -206,11 +196,8 @@ def calculate_error_rate_pct(data, scenario=None):
 
 
 def build_ui_metrics(data, scenario=None):
-    """Единая точка получения метрик для UI на базе расчётного ядра engine."""
-    if not scenario:
-        core = calculate_as_is(data)
-    else:
-        core = calculate_to_be(data, step_factors=scenario)
+    """Берёт базовые расчёты из модуля engine и добавляет риск ошибки для экрана."""
+    core = calculate_as_is(data) if not scenario else calculate_to_be(data, step_factors=scenario)
 
     return {
         "active": float(core["active_minutes"]),
@@ -228,7 +215,14 @@ def format_minutes(value):
     return f"{value:.1f} мин" if value < 10 else f"{value:.0f} мин"
 
 
+def _fmt_rub(value, signed=False):
+    fmt = f"{value:+,.0f} ₽" if signed else f"{value:,.0f} ₽"
+    return fmt.replace(",", " ")
+
+
 class ProcessAnalyzer(ctk.CTk):
+    """Главное окно интерфейса: связывает UI с расчётами и поиском узких мест из engine."""
+
     def __init__(self):
         super().__init__()
         self.title("Process Analyzer — As-Is / To-Be")
@@ -297,17 +291,10 @@ class ProcessAnalyzer(ctk.CTk):
         self.header = ctk.CTkFrame(self.workspace, height=70, corner_radius=0, fg_color=("white", "#172033"))
         self.header.grid(row=0, column=0, sticky="ew")
         self.header.grid_columnconfigure(0, weight=1)
-        self.page_title = ctk.CTkLabel(
-            self.header,
-            text="Обзор проекта",
-            font=ctk.CTkFont(size=21, weight="bold"),
-        )
+        self.page_title = ctk.CTkLabel(self.header, text="Обзор проекта", font=ctk.CTkFont(size=21, weight="bold"))
         self.page_title.grid(row=0, column=0, sticky="w", padx=28, pady=18)
         self.file_label = ctk.CTkLabel(
-            self.header,
-            text=self.current_file,
-            text_color="gray55",
-            font=ctk.CTkFont(size=12),
+            self.header, text=self.current_file, text_color="gray55", font=ctk.CTkFont(size=12)
         )
         self.file_label.grid(row=0, column=1, padx=24)
 
@@ -318,69 +305,66 @@ class ProcessAnalyzer(ctk.CTk):
         if self.content:
             self.content.destroy()
 
-        self.page_title.configure(
-            text={
-                "Главная": "Обзор проекта",
-                "As-Is": "Исходный процесс • As-Is",
-                "Анализ": "Проблемы и рекомендации",
-                "To-Be": "Модель оптимизированного процесса • To-Be",
-                "Сравнение": "Сравнение результатов",
-            }[page]
-        )
+        titles = {
+            "Главная": "Обзор проекта",
+            "As-Is": "Исходный процесс • As-Is",
+            "Анализ": "Проблемы и рекомендации",
+            "To-Be": "Модель оптимизированного процесса • To-Be",
+            "Сравнение": "Сравнение результатов",
+        }
+        self.page_title.configure(text=titles[page])
 
         self.content = ctk.CTkScrollableFrame(self.workspace, fg_color="transparent")
         self.content.grid(row=1, column=0, sticky="nsew", padx=22, pady=18)
 
-        if page == "Главная":
-            self.page_home()
-        elif page == "As-Is":
-            self.page_as_is()
-        elif page == "Анализ":
-            self.page_analysis()
-        elif page == "To-Be":
-            self.page_to_be()
-        elif page == "Сравнение":
-            self.page_comparison()
+        pages = {
+            "Главная": self.page_home,
+            "As-Is": self.page_as_is,
+            "Анализ": self.page_analysis,
+            "To-Be": self.page_to_be,
+            "Сравнение": self.page_comparison,
+        }
+        pages[page]()
 
     def card(self, parent, title, value, note=""):
         frame = ctk.CTkFrame(parent, corner_radius=14)
-        ctk.CTkLabel(
-            frame,
-            text=title,
-            text_color="gray65",
-            font=ctk.CTkFont(size=12),
-        ).pack(anchor="w", padx=16, pady=(14, 4))
+        ctk.CTkLabel(frame, text=title, text_color="gray65", font=ctk.CTkFont(size=12)).pack(
+            anchor="w", padx=16, pady=(14, 4)
+        )
         ctk.CTkLabel(frame, text=value, font=ctk.CTkFont(size=23, weight="bold")).pack(anchor="w", padx=16)
         if note:
-            ctk.CTkLabel(
-                frame,
-                text=note,
-                text_color="gray60",
-                font=ctk.CTkFont(size=11),
-            ).pack(anchor="w", padx=16, pady=(2, 14))
+            ctk.CTkLabel(frame, text=note, text_color="gray60", font=ctk.CTkFont(size=11)).pack(
+                anchor="w", padx=16, pady=(2, 14)
+            )
         else:
             ctk.CTkLabel(frame, text=" ", height=8).pack()
         return frame
 
-    def metric_row(self, parent):
-        metrics = build_ui_metrics(self.data)
+    def _render_metric_row(self, parent, metrics, prefix=""):
         row = ctk.CTkFrame(parent, fg_color="transparent")
-        row.pack(fill="x", pady=10)
+        row.pack(fill="x", pady=10 if not prefix else 8)
+        tag = f" {prefix}" if prefix else ""
+        cost_note = f"{_fmt_rub(metrics['labor_cost'])}/мес" if not prefix else ""
         values = [
-            ("Активное время", format_minutes(metrics["active"]), "Сумма обработки"),
-            ("Ожидание", format_minutes(metrics["waiting"]), "Сумма ожидания"),
-            ("Полный цикл", format_minutes(metrics["cycle"]), "Обработка + ожидание"),
+            (f"Активное время{tag}", format_minutes(metrics["active"]), "" if prefix else "Сумма обработки"),
+            (f"Ожидание{tag}", format_minutes(metrics["waiting"]), "" if prefix else "Сумма ожидания"),
+            (f"Полный цикл{tag}", format_minutes(metrics["cycle"]), "" if prefix else "Обработка + ожидание"),
             (
-                "Трудозатраты",
-                f"{metrics['labor_hours']:.1f} ч",
-                f"{metrics['labor_cost']:,.0f} ₽/мес".replace(",", " "),
+                "Трудозатраты" if not prefix else "Стоимость труда",
+                f"{metrics['labor_hours']:.1f} ч" if not prefix else _fmt_rub(metrics["labor_cost"]),
+                cost_note,
             ),
-            ("Риск ошибки", f"{metrics['process_error_rate']:.1f}%", "Суммарно по этапам"),
+            (f"Риск ошибки{tag}", f"{metrics['process_error_rate']:.1f}%", "" if prefix else "Суммарно по этапам"),
         ]
         for i, item in enumerate(values):
-            c = self.card(row, *item)
-            c.grid(row=0, column=i, sticky="nsew", padx=5)
+            self.card(row, *item).grid(row=0, column=i, sticky="nsew", padx=5)
             row.grid_columnconfigure(i, weight=1)
+
+    def metric_row(self, parent):
+        self._render_metric_row(parent, build_ui_metrics(self.data))
+
+    def metric_row_for_scenario(self, parent, metrics):
+        self._render_metric_row(parent, metrics, prefix="To-Be")
 
     def page_home(self):
         ctk.CTkLabel(
@@ -391,38 +375,31 @@ class ProcessAnalyzer(ctk.CTk):
         ).pack(anchor="w", pady=(8, 5))
         ctk.CTkLabel(
             self.content,
-            text="Загрузите JSON-файл процесса (например, P001–P003 или новый файл) или откройте пример.",
+            text="Загрузите JSON-файл процесса (например, P001–P004 или новый файл) или откройте пример.",
             text_color="gray60",
         ).pack(anchor="w", pady=(0, 18))
 
         actions = ctk.CTkFrame(self.content, corner_radius=14)
         actions.pack(fill="x", pady=8)
         ctk.CTkLabel(
-            actions,
-            text="ИСТОЧНИК ДАННЫХ",
-            text_color="#60a5fa",
-            font=ctk.CTkFont(size=11, weight="bold"),
+            actions, text="ИСТОЧНИК ДАННЫХ", text_color="#60a5fa", font=ctk.CTkFont(size=11, weight="bold")
         ).pack(anchor="w", padx=18, pady=(16, 5))
-        ctk.CTkLabel(actions, text=self.current_file, font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w", padx=18)
+        ctk.CTkLabel(actions, text=self.current_file, font=ctk.CTkFont(size=16, weight="bold")).pack(
+            anchor="w", padx=18
+        )
         buttons = ctk.CTkFrame(actions, fg_color="transparent")
         buttons.pack(anchor="w", padx=12, pady=14)
         ctk.CTkButton(buttons, text="Загрузить JSON", command=self.load_json).pack(side="left", padx=6)
-        ctk.CTkButton(
-            buttons,
-            text="Открыть пример",
-            fg_color="#2563eb",
-            command=self.load_sample,
-        ).pack(side="left", padx=6)
+        ctk.CTkButton(buttons, text="Открыть пример", fg_color="#2563eb", command=self.load_sample).pack(
+            side="left", padx=6
+        )
 
         self.metric_row(self.content)
 
         info = ctk.CTkFrame(self.content, corner_radius=14)
         info.pack(fill="x", pady=12)
         ctk.CTkLabel(
-            info,
-            text="СОСТАВ ПРОЦЕССА",
-            text_color="#60a5fa",
-            font=ctk.CTkFont(size=11, weight="bold"),
+            info, text="СОСТАВ ПРОЦЕССА", text_color="#60a5fa", font=ctk.CTkFont(size=11, weight="bold")
         ).pack(anchor="w", padx=18, pady=(15, 8))
         ctk.CTkLabel(
             info,
@@ -432,11 +409,7 @@ class ProcessAnalyzer(ctk.CTk):
 
         if self.data.get("description"):
             ctk.CTkLabel(
-                info,
-                text=self.data["description"],
-                text_color="gray70",
-                wraplength=950,
-                justify="left",
+                info, text=self.data["description"], text_color="gray70", wraplength=950, justify="left"
             ).pack(anchor="w", padx=18, pady=(4, 4))
 
         ctk.CTkLabel(
@@ -465,6 +438,7 @@ class ProcessAnalyzer(ctk.CTk):
         self.show_page("Главная")
 
     def load_json(self):
+        """Читает JSON, проверяет схему и прогоняет через calculate_as_is из engine."""
         path = filedialog.askopenfilename(
             title="Выберите JSON процесса",
             filetypes=[("JSON files", "*.json"), ("All files", "*.*")],
@@ -478,7 +452,6 @@ class ProcessAnalyzer(ctk.CTk):
             if errors:
                 messagebox.showerror("Ошибки проверки JSON", "\n".join(errors[:15]))
                 return
-            # Проверяем расчёт через ядро engine сразу при загрузке
             calculate_as_is(loaded)
             self.data = loaded
             self.scenario = {}
@@ -497,10 +470,7 @@ class ProcessAnalyzer(ctk.CTk):
         wrapper = ctk.CTkFrame(parent, corner_radius=14)
         wrapper.pack(fill="x", pady=8)
         ctk.CTkLabel(
-            wrapper,
-            text="СХЕМА ЭТАПОВ",
-            text_color="#60a5fa",
-            font=ctk.CTkFont(size=11, weight="bold"),
+            wrapper, text="СХЕМА ЭТАПОВ", text_color="#60a5fa", font=ctk.CTkFont(size=11, weight="bold")
         ).pack(anchor="w", padx=16, pady=(14, 5))
 
         canvas = tk.Canvas(wrapper, height=205, bg="#111827", highlightthickness=0)
@@ -509,64 +479,40 @@ class ProcessAnalyzer(ctk.CTk):
         width = max(850, len(steps) * 225)
         canvas.configure(scrollregion=(0, 0, width, 195))
 
-        policy_colors = {
-            "allow": "#2563eb",
-            "human_review": "#d97706",
-            "manual_only": "#dc2626",
-        }
+        policy_colors = {"allow": "#2563eb", "human_review": "#d97706", "manual_only": "#dc2626"}
 
         for i, step in enumerate(steps):
-            x = 25 + i * 220
-            y = 30
+            x, y = 25 + i * 220, 30
             sid = step["step_id"]
             color = policy_colors.get(step.get("automation_policy", "allow"), "#2563eb")
-            if scenario and sid in scenario:
-                settings = scenario[sid]
-                if (
-                    settings.get("processing_factor", 1.0) != 1.0
-                    or settings.get("waiting_factor", 1.0) != 1.0
-                    or settings.get("error_factor", 1.0) != 1.0
-                ):
-                    color = "#0f766e"
-
-            canvas.create_rectangle(x, y, x + 175, y + 115, fill="#1f2937", outline=color, width=2)
-            canvas.create_text(
-                x + 87,
-                y + 18,
-                text=f"{sid.upper()} • {step['automation_policy']}",
-                fill="#93c5fd",
-                font=("Arial", 9, "bold"),
-            )
-            canvas.create_text(
-                x + 87,
-                y + 48,
-                text=step["name"][:28],
-                fill="white",
-                font=("Arial", 10, "bold"),
-                width=155,
-            )
             proc = float(step["processing_min"])
             wait = float(step["waiting_min"])
             err = float(step.get("error_rate", 0.0))
+
             if scenario and sid in scenario:
                 settings = scenario[sid]
-                proc *= float(settings.get("processing_factor", 1.0))
-                wait *= float(settings.get("waiting_factor", 1.0))
-                err = max(0.0, min(1.0, err * float(settings.get("error_factor", 1.0))))
+                pf = float(settings.get("processing_factor", 1.0))
+                wf = float(settings.get("waiting_factor", 1.0))
+                ef = float(settings.get("error_factor", 1.0))
+                if pf != 1.0 or wf != 1.0 or ef != 1.0:
+                    color = "#0f766e"
+                proc *= pf
+                wait *= wf
+                err = max(0.0, min(1.0, err * ef))
 
+            canvas.create_rectangle(x, y, x + 175, y + 115, fill="#1f2937", outline=color, width=2)
             canvas.create_text(
-                x + 87,
-                y + 80,
-                text=f"Раб: {proc:g}м • Ожид: {wait:g}м",
-                fill="#9ca3af",
-                font=("Arial", 8),
+                x + 87, y + 18, text=f"{sid.upper()} • {step['automation_policy']}", fill="#93c5fd",
+                font=("Arial", 9, "bold"),
             )
             canvas.create_text(
-                x + 87,
-                y + 98,
-                text=f"Ошибки: {err * 100:g}% • {step['role']}",
-                fill="#9ca3af",
-                font=("Arial", 8),
+                x + 87, y + 48, text=step["name"][:28], fill="white", font=("Arial", 10, "bold"), width=155
+            )
+            canvas.create_text(
+                x + 87, y + 80, text=f"Раб: {proc:g}м • Ожид: {wait:g}м", fill="#9ca3af", font=("Arial", 8)
+            )
+            canvas.create_text(
+                x + 87, y + 98, text=f"Ошибки: {err * 100:g}% • {step['role']}", fill="#9ca3af", font=("Arial", 8)
             )
 
             if i < len(steps) - 1:
@@ -576,11 +522,9 @@ class ProcessAnalyzer(ctk.CTk):
     def page_as_is(self):
         self.metric_row(self.content)
         self.draw_graph(self.content)
-        ctk.CTkLabel(
-            self.content,
-            text="Детализация этапов процесса",
-            font=ctk.CTkFont(size=17, weight="bold"),
-        ).pack(anchor="w", pady=(15, 5))
+        ctk.CTkLabel(self.content, text="Детализация этапов процесса", font=ctk.CTkFont(size=17, weight="bold")).pack(
+            anchor="w", pady=(15, 5)
+        )
 
         for step in self.data["steps"]:
             line = ctk.CTkFrame(self.content, corner_radius=10)
@@ -607,12 +551,8 @@ class ProcessAnalyzer(ctk.CTk):
 
             if step.get("description"):
                 ctk.CTkLabel(
-                    line,
-                    text=step["description"],
-                    text_color="gray65",
-                    font=ctk.CTkFont(size=12),
-                    wraplength=950,
-                    justify="left",
+                    line, text=step["description"], text_color="gray65", font=ctk.CTkFont(size=12),
+                    wraplength=950, justify="left",
                 ).pack(anchor="w", padx=14, pady=(0, 10))
 
     def _build_step_recommendation(self, step):
@@ -635,10 +575,7 @@ class ProcessAnalyzer(ctk.CTk):
                     "Рекомендуется оптимизировать SLA, уведомления и маршрутизацию очереди.",
                     "Организационные меры / SLA / уведомления",
                 )
-            return (
-                "Оставить ручное выполнение: автоматизация запрещена политикой (manual_only).",
-                "Ручной этап",
-            )
+            return ("Оставить ручное выполнение: автоматизация запрещена политикой (manual_only).", "Ручной этап")
 
         if policy == "human_review":
             if action in ("document_analysis", "reporting"):
@@ -661,12 +598,10 @@ class ProcessAnalyzer(ctk.CTk):
                 "Перевести проверку на детерминированный движок бизнес-правил для ускорения и снижения ошибок.",
                 "Движок правил (Rule Engine)",
             )
-        return (
-            "Этап разрешён к полной автоматизации повторяющихся операций.",
-            "API / RPA / правила",
-        )
+        return ("Этап разрешён к полной автоматизации повторяющихся операций.", "API / RPA / правила")
 
     def page_analysis(self):
+        """Показывает узкие места из find_bottlenecks и подсказки с учётом политик шагов."""
         metrics = build_ui_metrics(self.data)
         if metrics["cycle"] < 10 and metrics["process_error_rate"] < 2.0:
             banner = ctk.CTkFrame(self.content, corner_radius=12, fg_color=("#dcfce7", "#143529"))
@@ -701,9 +636,7 @@ class ProcessAnalyzer(ctk.CTk):
             box = ctk.CTkFrame(self.content, corner_radius=12)
             box.pack(fill="x", pady=5)
             ctk.CTkLabel(
-                box,
-                text=f"{item['step_id'].upper()} • {item['name']}",
-                font=ctk.CTkFont(size=15, weight="bold"),
+                box, text=f"{item['step_id'].upper()} • {item['name']}", font=ctk.CTkFont(size=15, weight="bold")
             ).pack(anchor="w", padx=16, pady=(12, 3))
             ctk.CTkLabel(
                 box,
@@ -715,12 +648,9 @@ class ProcessAnalyzer(ctk.CTk):
             ).pack(anchor="w", padx=16)
 
             recommendation, tech = self._build_step_recommendation(step)
-            ctk.CTkLabel(
-                box,
-                text=f"Рекомендация: {recommendation}",
-                wraplength=950,
-                justify="left",
-            ).pack(anchor="w", padx=16, pady=(8, 3))
+            ctk.CTkLabel(box, text=f"Рекомендация: {recommendation}", wraplength=950, justify="left").pack(
+                anchor="w", padx=16, pady=(8, 3)
+            )
             ctk.CTkLabel(
                 box,
                 text=f"Возможный подход: {tech}  •  Политика: {step.get('automation_policy', 'allow')}",
@@ -785,46 +715,25 @@ class ProcessAnalyzer(ctk.CTk):
 
             if policy == "manual_only":
                 tech_options = ["Ручной этап", "SLA / Орг. меры"]
-                default_tech = settings.get("technology", "Ручной этап")
             elif policy == "human_review":
                 tech_options = ["Без изменений", "API + проверка", "OCR + проверка", "GenAI + проверка"]
-                default_tech = settings.get("technology", "Без изменений")
             else:
                 tech_options = ["Без изменений", "Правила", "API", "RPA", "GenAI"]
-                default_tech = settings.get("technology", "Без изменений")
 
             tech = ctk.CTkComboBox(row, width=210, values=tech_options)
-            tech.set(default_tech)
+            tech.set(settings.get("technology", tech_options[0]))
             tech.pack(side="left", padx=4)
 
             self.editors.append((sid, policy, p, w, e, tech))
 
         ctk.CTkButton(
-            self.content,
-            text="Применить изменения и пересчитать",
-            height=42,
-            command=self.apply_scenario,
+            self.content, text="Применить изменения и пересчитать", height=42, command=self.apply_scenario
         ).pack(anchor="w", pady=12)
         self.draw_graph(self.content, self.scenario)
-        metrics = build_ui_metrics(self.data, self.scenario)
-        self.metric_row_for_scenario(self.content, metrics)
-
-    def metric_row_for_scenario(self, parent, metrics):
-        row = ctk.CTkFrame(parent, fg_color="transparent")
-        row.pack(fill="x", pady=8)
-        values = [
-            ("Активное время To-Be", format_minutes(metrics["active"])),
-            ("Ожидание To-Be", format_minutes(metrics["waiting"])),
-            ("Полный цикл To-Be", format_minutes(metrics["cycle"])),
-            ("Стоимость труда", f"{metrics['labor_cost']:,.0f} ₽".replace(",", " ")),
-            ("Риск ошибки To-Be", f"{metrics['process_error_rate']:.1f}%"),
-        ]
-        for i, (title, value) in enumerate(values):
-            c = self.card(row, title, value)
-            c.grid(row=0, column=i, sticky="nsew", padx=5)
-            row.grid_columnconfigure(i, weight=1)
+        self.metric_row_for_scenario(self.content, build_ui_metrics(self.data, self.scenario))
 
     def apply_scenario(self):
+        """Проверяет коэффициенты, следит за manual_only и прогоняет сценарий через calculate_to_be."""
         new_scenario = {}
         try:
             for step_id, policy, p, w, e, tech in self.editors:
@@ -843,7 +752,6 @@ class ProcessAnalyzer(ctk.CTk):
                     "error_factor": ef,
                     "technology": tech.get(),
                 }
-            # Валидируем расчёт через ядро engine до сохранения сценария
             calculate_to_be(self.data, step_factors=new_scenario)
         except ValueError as exc:
             messagebox.showerror("Некорректные параметры", str(exc))
@@ -854,24 +762,17 @@ class ProcessAnalyzer(ctk.CTk):
     def page_comparison(self):
         before = build_ui_metrics(self.data)
         after = build_ui_metrics(self.data, self.scenario)
-        ctk.CTkLabel(
-            self.content,
-            text="Ключевые показатели",
-            font=ctk.CTkFont(size=17, weight="bold"),
-        ).pack(anchor="w", pady=(5, 10))
+        ctk.CTkLabel(self.content, text="Ключевые показатели", font=ctk.CTkFont(size=17, weight="bold")).pack(
+            anchor="w", pady=(5, 10)
+        )
 
         table = ctk.CTkFrame(self.content, corner_radius=14)
         table.pack(fill="x", pady=5)
-        headers = ["Показатель", "As-Is", "To-Be", "Изменение"]
-        for i, h in enumerate(headers):
+        for i, h in enumerate(["Показатель", "As-Is", "To-Be", "Изменение"]):
             ctk.CTkLabel(
-                table,
-                text=h,
-                width=210,
-                anchor="w",
-                text_color="#60a5fa",
-                font=ctk.CTkFont(weight="bold"),
+                table, text=h, width=210, anchor="w", text_color="#60a5fa", font=ctk.CTkFont(weight="bold")
             ).grid(row=0, column=i, padx=14, pady=12, sticky="w")
+
         rows = [
             ("Активное время, мин", before["active"], after["active"]),
             ("Ожидание, мин", before["waiting"], after["waiting"]),
@@ -883,16 +784,16 @@ class ProcessAnalyzer(ctk.CTk):
         for r, (name, old, new) in enumerate(rows, start=1):
             delta = new - old
             if "₽" in name:
-                old_text = f"{old:,.0f} ₽".replace(",", " ")
-                new_text = f"{new:,.0f} ₽".replace(",", " ")
-                delta_text = f"{delta:+,.0f} ₽".replace(",", " ")
+                old_text, new_text, delta_text = _fmt_rub(old), _fmt_rub(new), _fmt_rub(delta, signed=True)
             elif "%" in name:
                 old_text, new_text, delta_text = f"{old:.2f}%", f"{new:.2f}%", f"{delta:+.2f}%"
             else:
                 old_text, new_text, delta_text = f"{old:.1f}", f"{new:.1f}", f"{delta:+.1f}"
-            ctk.CTkLabel(table, text=name, width=210, anchor="w").grid(row=r, column=0, padx=14, pady=10, sticky="w")
-            ctk.CTkLabel(table, text=old_text, width=210, anchor="w").grid(row=r, column=1, padx=14, pady=10, sticky="w")
-            ctk.CTkLabel(table, text=new_text, width=210, anchor="w").grid(row=r, column=2, padx=14, pady=10, sticky="w")
+
+            for col, text in enumerate((name, old_text, new_text)):
+                ctk.CTkLabel(table, text=text, width=210, anchor="w").grid(
+                    row=r, column=col, padx=14, pady=10, sticky="w"
+                )
             ctk.CTkLabel(
                 table,
                 text=delta_text,
@@ -909,7 +810,7 @@ class ProcessAnalyzer(ctk.CTk):
         )
         ctk.CTkLabel(
             summary,
-            text=f"{saving:,.0f} ₽ / месяц".replace(",", " "),
+            text=f"{_fmt_rub(saving)} / месяц",
             font=ctk.CTkFont(size=27, weight="bold"),
             text_color="#34d399" if saving >= 0 else "#fbbf24",
         ).pack(anchor="w", padx=18, pady=(0, 5))
@@ -925,15 +826,13 @@ class ProcessAnalyzer(ctk.CTk):
         )
 
     def export_results(self):
+        """Собирает полный отчёт через simulate_to_be из engine и сохраняет в JSON."""
         simulation = simulate_to_be(self.data, step_factors=self.scenario, top_n=min(4, len(self.data["steps"])))
         before_err = calculate_error_rate_pct(self.data)
         after_err = calculate_error_rate_pct(self.data, scenario=self.scenario)
 
-        as_is_payload = dict(simulation["as_is"])
-        as_is_payload["process_error_rate_pct"] = before_err
-
-        to_be_payload = dict(simulation["to_be"])
-        to_be_payload["process_error_rate_pct"] = after_err
+        as_is_payload = {**simulation["as_is"], "process_error_rate_pct": before_err}
+        to_be_payload = {**simulation["to_be"], "process_error_rate_pct": after_err}
 
         result = {
             "process_id": self.data["process_id"],

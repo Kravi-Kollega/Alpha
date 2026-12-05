@@ -1,0 +1,33 @@
+{
+  "process_id": "P_ERR_POLICY",
+  "name": "Процесс с некорректной политикой автоматизации",
+  "description": "Тестовый файл для проверки валидации automation_policy.",
+  "monthly_volume": 200,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Регистрация запроса",
+      "role": "Оператор",
+      "action_type": "data_entry",
+      "processing_min": 5,
+      "waiting_min": 10,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": ["s2"],
+      "description": "Ввод данных"
+    },
+    {
+      "step_id": "s2",
+      "name": "Проверка документа",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 12,
+      "waiting_min": 20,
+      "error_rate": 0.05,
+      "automation_policy": "forbidden_auto",
+      "next_steps": [],
+      "description": "Некорректная политика автоматизации"
+    }
+  ]
+}
