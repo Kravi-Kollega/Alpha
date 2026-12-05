@@ -23,7 +23,7 @@
 
 ## Архитектурная схема
 
-
+```text
 +-----------------------------------+
 |         Входные данные            |
 |  • JSON процесса (P001 / новый)   |
@@ -50,12 +50,12 @@
 |  • Отображение KPI As-Is / To-Be  |
 |  • Редактирование коэффициентов   |
 +-----------------------------------+
-
+```
 
 
 ## Структура репозитория
 
-
+```text
 Alpha/
 ├── engine/
 │   ├── __init__.py       # Публичный API пакета (calculate_as_is, calculate_to_be, find_bottlenecks, simulate_to_be)
@@ -66,23 +66,34 @@ Alpha/
 ├── P003.json             # Тестовый процесс №3
 ├── app.py                # Веб-интерфейс приложения (UI)
 └── README.md             # Документация и инструкция запуска
+```
 
 
 
 ## Инструкция по запуску
 
+### 1. Клонирование репозитория
 
-1. Клонирование репозитория
-git clone [https://github.com/Kravi-Kollega/Alpha.git](https://github.com/Kravi-Kollega/Alpha.git)
+```bash
+git clone https://github.com/Kravi-Kollega/Alpha.git
 cd Alpha
+```
 
-2. Установка зависимостей
+### 2. Установка зависимостей
+
+```bash
 pip install -r requirements.txt
+```
 
-3. Запуск приложения
+### 3. Запуск приложения
+
+```bash
 python app.py
+```
 
-4. Пример использования ядра из Python
+### 4. Пример использования ядра из Python
+
+```python
 import json
 from engine import simulate_to_be
 
@@ -97,6 +108,7 @@ result = simulate_to_be(process, step_factors=step_factors, top_n=3)
 print(result["as_is"])
 print(result["bottlenecks"])
 print(result["to_be"])
+```
 
 
 
@@ -114,9 +126,12 @@ print(result["to_be"])
 
 
 ## Метрики и результаты тестов
-Данные заполняются по результатам прогонов на P001.json–P003.json и тестовом новом JSON.
-Процесс 	        Время цикла As-Is	Узкое место (топ-1)	    Коэффициенты To-Be	    Время цикла To-Be	    Экономия
-P001.json	               —	              —	                        —	                    —	                —
-P002.json	               —	              —	                        —	                    —	                —
-P003.json	               —	              —	                        —	                    —	                —
-Новый тестовый JSON        —	              —	                        —	                    —	                —
+
+*Данные заполняются по результатам прогонов на `P001.json`–`P003.json` и тестовом новом JSON.*
+
+| Процесс | Время цикла As-Is | Узкое место (топ-1) | Коэффициенты To-Be | Время цикла To-Be | Экономия |
+| :--- | :---: | :--- | :--- | :---: | :---: |
+| `P001.json` | — | — | — | — | — |
+| `P002.json` | — | — | — | — | — |
+| `P003.json` | — | — | — | — | — |
+| `Новый тестовый JSON` | — | — | — | — | — |
